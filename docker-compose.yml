@@ -1,0 +1,15 @@
+services:
+  db:
+    image: pgvector/pgvector:pg17
+    container_name: f1-db
+    environment:
+      POSTGRES_USER: f1
+      POSTGRES_PASSWORD: f1pass
+      POSTGRES_DB: pitwall
+    ports:
+      - "5432:5432"
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+
+volumes:
+  pgdata:

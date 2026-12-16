@@ -12,3 +12,4 @@ data/
 .venv/
 __pycache__/
 .env
+.pytest_cache/

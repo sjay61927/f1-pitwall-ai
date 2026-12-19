@@ -58,3 +58,9 @@ def fastest_laps():
     """Har race ka fastest lap."""
     sql = (ROOT / "sql" / "queries" / "fastest_lap_per_race.sql").read_text()
     return query(sql)
+
+
+# Day 5: live race replay (WebSocket)
+from f1_pitwall_ai.replay import router as replay_router  # noqa: E402
+
+app.include_router(replay_router)

@@ -64,3 +64,27 @@ def fastest_laps():
 from f1_pitwall_ai.replay import router as replay_router  # noqa: E402
 
 app.include_router(replay_router)
+
+
+# Day 6: React dev server (port 5173) ko API use karne do (CORS)
+from fastapi.middleware.cors import CORSMiddleware  # noqa: E402
+
+app.add_middleware(
+    CORSMiddleware,
+    allow_origins=["http://localhost:5173", "http://127.0.0.1:5173"],
+    allow_methods=["GET"],
+    allow_headers=["*"],
+)
+
+
+@app.get("/stats")
+def stats():
+    """Dashboard ke liye season ke numbers."""
+    return query(
+        """
+        SELECT
+            (SELECT COUNT(*) FROM sessions)                  AS races,
+            (SELECT COUNT(*) FROM laps)                      AS laps,
+            (SELECT COUNT(DISTINCT full_name) FROM drivers)  AS drivers
+        """
+    )[0]

@@ -88,3 +88,6 @@ def stats():
             (SELECT COUNT(DISTINCT full_name) FROM drivers)  AS drivers
         """
     )[0]
+
+from f1_pitwall_ai.tyre_model import router as tyre_router
+app.include_router(tyre_router)

@@ -42,3 +42,15 @@ def test_bahrain_fastest_lap_is_verstappen():
     assert first["location"] == "Sakhir"
     assert first["full_name"] == "Max VERSTAPPEN"
     assert first["lap_duration"] == pytest.approx(92.608, abs=0.001)
+
+
+def test_predict_tyre_soft_worn_says_box():
+    r = client.get("/predict/tyre", params={"compound": "SOFT", "tyre_age": 20})
+    assert r.status_code == 200
+    assert r.json()["degradation_seconds"] > 0.9
+    assert r.json()["advice"].startswith("Box now")
+
+
+def test_predict_tyre_invalid_compound():
+    r = client.get("/predict/tyre", params={"compound": "WET", "tyre_age": 5})
+    assert r.status_code == 422

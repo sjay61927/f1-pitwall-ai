@@ -13,3 +13,4 @@ data/
 __pycache__/
 .env
 .pytest_cache/
+models/

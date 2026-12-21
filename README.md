@@ -131,7 +131,7 @@ Integration tests cover success paths, 404s and input validation (422). The data
 - [x] REST API with tests
 - [x] Live WebSocket race replay
 - [x] React dashboard
-- [ ] ML model for tyre degradation and pit windows
+- [x] ML model for tyre degradation and pit windows
 - [ ] RAG over the FIA Sporting Regulations (pgvector)
 - [ ] LangGraph "race engineer" agent (SQL + RAG + ML tools)
 - [ ] CI/CD with GitHub Actions and cloud deployment

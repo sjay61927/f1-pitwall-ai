@@ -91,3 +91,6 @@ def stats():
 
 from f1_pitwall_ai.tyre_model import router as tyre_router
 app.include_router(tyre_router)
+
+from f1_pitwall_ai.ask import router as ask_router
+app.include_router(ask_router)

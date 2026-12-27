@@ -54,3 +54,40 @@ def test_predict_tyre_soft_worn_says_box():
 def test_predict_tyre_invalid_compound():
     r = client.get("/predict/tyre", params={"compound": "WET", "tyre_age": 5})
     assert r.status_code == 422
+
+
+# ---- Day 9: citation checker (pure function, no LLM needed) ----
+from f1_pitwall_ai.rag import check_citations
+
+CHUNKS = [
+    {"page": 62, "content": "... 55.8 With the exception of the cases listed below ..."},
+    {"page": 66, "content": "A penalty under Article 54.3d) for failing to start from the pit lane."},
+]
+
+
+def test_citation_ok():
+    r = check_citations("Overtaking is not allowed (Article 55.8, page 62).", CHUNKS)
+    assert r["status"] == "ok"
+
+
+def test_citation_wrong_page_label():
+    r = check_citations("Overtaking is not allowed (Article 55.8, page 66).", CHUNKS)
+    assert r["status"] == "suspicious"
+    assert "Article 55.8 not found on page 66" in r["issues"]
+
+
+def test_citation_page_never_retrieved():
+    r = check_citations("See page 99.", CHUNKS)
+    assert r["status"] == "suspicious"
+
+
+def test_citation_missing():
+    assert check_citations("The winner gets 25 points.", CHUNKS)["status"] == "missing"
+
+
+def test_citation_refused():
+    assert check_citations("I couldn't find this in the regulations.", CHUNKS)["status"] == "refused"
+
+
+def test_ask_rejects_short_question():
+    assert client.post("/ask", json={"question": "hi"}).status_code == 422

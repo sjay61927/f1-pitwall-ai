@@ -1,5 +1,6 @@
-"""RAG over the FIA Sporting Regulations: retrieve -> augment -> generate."""
+"""RAG over the FIA Sporting Regulations: retrieve -> augment -> generate -> check."""
 import os
+import re
 from functools import lru_cache
 
 import httpx
@@ -10,23 +11,27 @@ from sentence_transformers import SentenceTransformer
 from f1_pitwall_ai.db import DB_URL
 
 OLLAMA_URL = os.getenv("OLLAMA_URL", "http://localhost:11434/api/chat")
-LLM_MODEL = os.getenv("LLM_MODEL", "llama3.2:3b")  # baad mein switch karna ho toh bas yeh badlo
+LLM_MODEL = os.getenv("LLM_MODEL", "llama3.2:3b")
+REFUSAL = "I couldn't find this in the regulations."
 
 SYSTEM = (
     "You are an F1 race steward assistant. Answer ONLY using the rule excerpts provided. "
     "Cite the page number like (page 62) for every claim. "
-    "If the excerpts do not contain the answer, reply exactly: "
-    "\"I couldn't find this in the regulations.\" Keep the answer under 120 words."
+    f"If the excerpts do not contain the answer, reply exactly: \"{REFUSAL}\" "
+    "Keep the answer under 120 words."
 )
 
+PAGE_RE = re.compile(r"pages? (\d+)", re.I)                    # "page 62"
+ART_PAGE_RE = re.compile(r"(\d+\.\d+)\D{0,30}?pages? (\d+)", re.I)  # "55.8 (page 66)"
 
-@lru_cache  # embedding model ek hi baar load hoga (Day 8 wali caching!)
+
+@lru_cache
 def get_embedder() -> SentenceTransformer:
     return SentenceTransformer("all-MiniLM-L6-v2")
 
 
 def retrieve(question: str, k: int = 4) -> list[dict]:
-    """[R] Scene 5-6: sawaal ko vector banao, sabse paas ke k tukde lao."""
+    """[R] sawaal ko vector banao, sabse paas ke k tukde lao."""
     q = get_embedder().encode(question, normalize_embeddings=True)
     with psycopg.connect(DB_URL) as conn:
         register_vector(conn)
@@ -39,13 +44,13 @@ def retrieve(question: str, k: int = 4) -> list[dict]:
 
 
 def build_prompt(question: str, chunks: list[dict]) -> str:
-    """[A] Scene 7: tukde + sawaal ko ek prompt mein jodo."""
+    """[A] tukde + sawaal ko ek prompt mein jodo."""
     excerpts = "\n\n".join(f"[page {c['page']}] {c['content']}" for c in chunks)
     return f"Rule excerpts:\n{excerpts}\n\nQuestion: {question}"
 
 
 def ask_llm(prompt: str) -> str:
-    """[G] Scene 8: LLM se jawab likhwao."""
+    """[G] LLM se jawab likhwao."""
     r = httpx.post(
         OLLAMA_URL,
         json={
@@ -53,7 +58,7 @@ def ask_llm(prompt: str) -> str:
             "messages": [{"role": "system", "content": SYSTEM},
                          {"role": "user", "content": prompt}],
             "stream": False,
-            "options": {"temperature": 0},  # rules ke liye creativity nahi chahiye
+            "options": {"temperature": 0},
         },
         timeout=120,
     )
@@ -61,8 +66,29 @@ def ask_llm(prompt: str) -> str:
     return r.json()["message"]["content"].strip()
 
 
+def check_citations(reply: str, chunks: list[dict]) -> dict:
+    """LLM ke citations ko code se verify karo. LLM pe aankh band karke bharosa nahi!"""
+    if "couldn't find this in the regulations" in reply.lower().replace("’", "'"):
+        return {"status": "refused", "issues": []}
+
+    cited = {int(p) for p in PAGE_RE.findall(reply)}
+    if not cited:
+        return {"status": "missing", "issues": ["Answer has no page citation"]}
+
+    retrieved = {c["page"] for c in chunks}
+    issues = [f"Page {p} was never retrieved" for p in sorted(cited - retrieved)]
+
+    for article, page in ART_PAGE_RE.findall(reply):
+        page_text = " ".join(c["content"] for c in chunks if c["page"] == int(page))
+        if article not in page_text:
+            issues.append(f"Article {article} not found on page {page}")
+
+    return {"status": "suspicious" if issues else "ok", "issues": issues}
+
+
 def answer(question: str) -> dict:
     chunks = retrieve(question)
     reply = ask_llm(build_prompt(question, chunks))
     return {"question": question, "answer": reply,
-            "sources": sorted({c["page"] for c in chunks})}
+            "sources": sorted({c["page"] for c in chunks}),
+            "check": check_citations(reply, chunks)}

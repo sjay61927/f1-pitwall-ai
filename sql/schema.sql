@@ -40,3 +40,14 @@ CREATE TABLE IF NOT EXISTS stints (
     FOREIGN KEY (session_key, driver_number)
         REFERENCES drivers(session_key, driver_number)
 );
+
+-- Day 9: RAG over the FIA Sporting Regulations
+CREATE EXTENSION IF NOT EXISTS vector;
+CREATE TABLE IF NOT EXISTS rule_chunks (
+    id        SERIAL PRIMARY KEY,
+    page      INTEGER NOT NULL,
+    content   TEXT NOT NULL,
+    embedding vector(384) NOT NULL
+);
+CREATE INDEX IF NOT EXISTS rule_chunks_hnsw
+    ON rule_chunks USING hnsw (embedding vector_cosine_ops);
